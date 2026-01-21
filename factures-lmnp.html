@@ -1,0 +1,808 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="theme-color" content="#2196F3">
+    <title>Gestion Factures LMNP</title>
+    <link rel="manifest" href="manifest.json">
+    
+    <!-- Microsoft Authentication Library -->
+    <script src="https://alcdn.msauth.net/browser/2.38.0/js/msal-browser.min.js"></script>
+    
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Oxygen, Ubuntu, Cantarell, sans-serif;
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+            min-height: 100vh;
+            padding: 20px;
+        }
+
+        .container {
+            max-width: 600px;
+            margin: 0 auto;
+            background: white;
+            border-radius: 20px;
+            padding: 30px;
+            box-shadow: 0 10px 40px rgba(0,0,0,0.2);
+        }
+
+        h1 {
+            color: #333;
+            margin-bottom: 10px;
+            font-size: 24px;
+            text-align: center;
+        }
+
+        .subtitle {
+            color: #666;
+            text-align: center;
+            margin-bottom: 30px;
+            font-size: 14px;
+        }
+
+        .auth-section {
+            text-align: center;
+            padding: 40px 20px;
+        }
+
+        .microsoft-logo {
+            width: 80px;
+            margin-bottom: 20px;
+        }
+
+        button {
+            width: 100%;
+            padding: 15px;
+            background: #2196F3;
+            color: white;
+            border: none;
+            border-radius: 10px;
+            font-size: 16px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.3s;
+            margin-top: 10px;
+        }
+
+        button:hover {
+            background: #1976D2;
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(33, 150, 243, 0.3);
+        }
+
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .form-group {
+            margin-bottom: 20px;
+        }
+
+        label {
+            display: block;
+            margin-bottom: 8px;
+            color: #333;
+            font-weight: 600;
+            font-size: 14px;
+        }
+
+        select, input[type="text"], input[type="number"], input[type="date"] {
+            width: 100%;
+            padding: 12px;
+            border: 2px solid #e0e0e0;
+            border-radius: 8px;
+            font-size: 16px;
+            transition: border-color 0.3s;
+        }
+
+        select:focus, input:focus {
+            outline: none;
+            border-color: #2196F3;
+        }
+
+        .photo-section {
+            text-align: center;
+            padding: 20px;
+            border: 2px dashed #e0e0e0;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            background: #f9f9f9;
+        }
+
+        .photo-preview {
+            max-width: 100%;
+            max-height: 300px;
+            border-radius: 10px;
+            margin-top: 15px;
+            display: none;
+        }
+
+        .photo-preview.show {
+            display: block;
+        }
+
+        input[type="file"] {
+            display: none;
+        }
+
+        .camera-btn {
+            background: #4CAF50;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            padding: 12px 30px;
+            width: auto;
+        }
+
+        .camera-btn:hover {
+            background: #45a049;
+        }
+
+        .success-message, .error-message {
+            padding: 15px;
+            border-radius: 10px;
+            margin-top: 20px;
+            display: none;
+            text-align: center;
+        }
+
+        .success-message {
+            background: #4CAF50;
+            color: white;
+        }
+
+        .error-message {
+            background: #f44336;
+            color: white;
+        }
+
+        .loading {
+            display: none;
+            text-align: center;
+            padding: 20px;
+        }
+
+        .spinner {
+            border: 3px solid #f3f3f3;
+            border-top: 3px solid #2196F3;
+            border-radius: 50%;
+            width: 40px;
+            height: 40px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto;
+        }
+
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+
+        .hidden {
+            display: none !important;
+        }
+
+        .user-info {
+            background: #f5f5f5;
+            padding: 15px;
+            border-radius: 10px;
+            margin-bottom: 20px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .logout-btn {
+            background: #f44336;
+            padding: 8px 20px;
+            width: auto;
+            font-size: 14px;
+        }
+
+        .conditional-field {
+            display: none;
+            animation: slideDown 0.3s ease-out;
+        }
+
+        @keyframes slideDown {
+            from {
+                opacity: 0;
+                transform: translateY(-10px);
+            }
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+        .config-needed {
+            background: #fff3cd;
+            border: 2px solid #ffc107;
+            border-radius: 10px;
+            padding: 20px;
+            margin-top: 20px;
+        }
+
+        .config-needed h3 {
+            color: #856404;
+            margin-bottom: 10px;
+        }
+
+        .config-needed code {
+            background: #fff;
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-family: monospace;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>📊 Gestion Factures LMNP</h1>
+        <p class="subtitle">Photographiez et archivez vos factures</p>
+
+        <!-- Message de configuration si nécessaire -->
+        <div id="configWarning" class="config-needed hidden">
+            <h3>⚠️ Configuration nécessaire</h3>
+            <p>Remplacez <code>clientId: "1454ea6e-5b2e-4550-be6c-57e437cfc71c"</code> dans le code source par votre Application (client) ID Azure.</p>
+            <p style="margin-top: 10px; font-size: 13px;">Consultez le fichier INSTALLATION.md pour les instructions complètes.</p>
+        </div>
+
+        <!-- Section d'authentification -->
+        <div id="authSection" class="auth-section">
+            <svg class="microsoft-logo" viewBox="0 0 23 23" xmlns="http://www.w3.org/2000/svg">
+                <path fill="#f35325" d="M0 0h11v11H0z"/>
+                <path fill="#81bc06" d="M12 0h11v11H12z"/>
+                <path fill="#05a6f0" d="M0 12h11v11H0z"/>
+                <path fill="#ffba08" d="M12 12h11v11H12z"/>
+            </svg>
+            <h2 style="margin-bottom: 20px; color: #333;">Connexion à OneDrive</h2>
+            <p style="color: #666; margin-bottom: 20px;">Connectez-vous avec votre compte Microsoft pour commencer</p>
+            <button id="loginBtn" onclick="login()">
+                <svg style="width: 20px; height: 20px; display: inline-block; vertical-align: middle; margin-right: 10px;" viewBox="0 0 23 23" xmlns="http://www.w3.org/2000/svg">
+                    <path fill="white" d="M0 0h11v11H0z"/>
+                    <path fill="white" d="M12 0h11v11H12z"/>
+                    <path fill="white" d="M0 12h11v11H0z"/>
+                    <path fill="white" d="M12 12h11v11H12z"/>
+                </svg>
+                Se connecter avec Microsoft
+            </button>
+        </div>
+
+        <!-- Section principale -->
+        <div id="mainSection" class="hidden">
+            <div class="user-info">
+                <div>
+                    <div style="font-weight: 600; color: #333;" id="userName">Connecté</div>
+                    <div style="font-size: 12px; color: #666; margin-top: 2px;" id="userEmail"></div>
+                </div>
+                <button class="logout-btn" onclick="logout()">Déconnexion</button>
+            </div>
+
+            <form id="factureForm">
+                <!-- Appartement -->
+                <div class="form-group">
+                    <label for="appartement">🏠 Appartement *</label>
+                    <select id="appartement" required>
+                        <option value="">-- Sélectionner --</option>
+                        <option value="Orsay">Orsay</option>
+                        <option value="Pantin I">Pantin I</option>
+                        <option value="Montreuil">Montreuil</option>
+                        <option value="Neuilly Plaisance">Neuilly Plaisance</option>
+                        <option value="Saint-Denis">Saint-Denis</option>
+                        <option value="Neuilly Sur Seine">Neuilly Sur Seine</option>
+                        <option value="Aubervilliers">Aubervilliers</option>
+                        <option value="Paris 1er">Paris 1er</option>
+                        <option value="Saint-Ouen">Saint-Ouen</option>
+                        <option value="Villemomble">Villemomble</option>
+                        <option value="Pantin II">Pantin II</option>
+                        <option value="Rosny-Sous-Bois">Rosny-Sous-Bois</option>
+                        <option value="La Courneuve">La Courneuve</option>
+                        <option value="Clichy I">Clichy I</option>
+                        <option value="Clichy II">Clichy II</option>
+                        <option value="Paris 14">Paris 14</option>
+                        <option value="Paris 13 II">Paris 13 II</option>
+                        <option value="Paris 5">Paris 5</option>
+                        <option value="Paris 13 III">Paris 13 III</option>
+                    </select>
+                </div>
+
+                <!-- Date -->
+                <div class="form-group">
+                    <label for="date">📅 Date *</label>
+                    <input type="date" id="date" required>
+                </div>
+
+                <!-- Catégorie -->
+                <div class="form-group">
+                    <label for="categorie">📋 Catégorie *</label>
+                    <select id="categorie" required onchange="handleCategorieChange()">
+                        <option value="">-- Sélectionner --</option>
+                        <option value="Loyers brut">Loyers brut</option>
+                        <option value="Assurance">Assurance</option>
+                        <option value="Entretien réparation">Entretien réparation</option>
+                        <option value="Taxe foncière">Taxe foncière</option>
+                        <option value="Provisions pour charges">Provisions pour charges</option>
+                        <option value="Intérêts d'emprunt">Intérêts d'emprunt</option>
+                        <option value="Frais d'administration et de gestion">Frais d'administration et de gestion</option>
+                    </select>
+                </div>
+
+                <!-- Montant -->
+                <div class="form-group">
+                    <label for="montant">💰 Montant (€) *</label>
+                    <input type="number" id="montant" step="0.01" required placeholder="0.00">
+                </div>
+
+                <!-- Champs conditionnels -->
+                <div class="form-group conditional-field" id="locataireField">
+                    <label for="locataire">👤 Nom du locataire *</label>
+                    <input type="text" id="locataire" placeholder="Nom et prénom">
+                </div>
+
+                <div class="form-group conditional-field" id="assuranceField">
+                    <label for="typeAssurance">🛡️ Type d'assurance *</label>
+                    <select id="typeAssurance">
+                        <option value="">-- Sélectionner --</option>
+                        <option value="PNO">PNO</option>
+                        <option value="Assurance emprunteur">Assurance emprunteur</option>
+                    </select>
+                </div>
+
+                <div class="form-group conditional-field" id="enseigneField">
+                    <label for="enseigne">🏪 Enseigne *</label>
+                    <input type="text" id="enseigne" placeholder="Ex: Leroy Merlin, EDF...">
+                </div>
+
+                <!-- Photo -->
+                <div class="photo-section">
+                    <label class="camera-btn" for="photoInput">
+                        📷 Prendre une photo
+                    </label>
+                    <input type="file" id="photoInput" accept="image/*" capture="environment" onchange="handlePhotoSelect(event)">
+                    <img id="photoPreview" class="photo-preview" alt="Aperçu">
+                </div>
+
+                <!-- Submit -->
+                <button type="submit" id="submitBtn">💾 Enregistrer la facture</button>
+            </form>
+
+            <!-- Messages -->
+            <div id="successMessage" class="success-message"></div>
+            <div id="errorMessage" class="error-message"></div>
+            <div id="loading" class="loading">
+                <div class="spinner"></div>
+                <p style="margin-top: 15px; color: #666;">Enregistrement en cours...</p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // ==================== CONFIGURATION ====================
+        // ⚠️ REMPLACEZ "VOTRE_CLIENT_ID" par votre Application (client) ID
+        const msalConfig = {
+            auth: {
+                clientId: "1454ea6e-5b2e-4550-be6c-57e437cfc71c",
+                authority: "https://login.microsoftonline.com/consumers",
+                redirectUri: window.location.origin
+            },
+            cache: {
+                cacheLocation: "sessionStorage",
+                storeAuthStateInCookie: false
+            }
+        };
+
+        const loginRequest = {
+            scopes: ["Files.ReadWrite", "User.Read"]
+        };
+
+        // ==================== VARIABLES GLOBALES ====================
+        let msalInstance;
+        let accessToken = null;
+        let selectedPhoto = null;
+
+        // ==================== INITIALISATION ====================
+        window.addEventListener('load', function() {
+            // Date du jour par défaut
+            document.getElementById('date').valueAsDate = new Date();
+            
+            // Vérifier la configuration
+            if (msalConfig.auth.clientId === "VOTRE_CLIENT_ID") {
+                document.getElementById('configWarning').classList.remove('hidden');
+            }
+            
+            // Initialiser MSAL
+            try {
+                msalInstance = new msal.PublicClientApplication(msalConfig);
+                console.log("✅ MSAL initialisé");
+            } catch (error) {
+                console.error("❌ Erreur MSAL:", error);
+                showError("Erreur d'initialisation. Vérifiez la configuration.");
+            }
+        });
+
+        // ==================== AUTHENTIFICATION ====================
+        async function login() {
+            if (msalConfig.auth.clientId === "VOTRE_CLIENT_ID") {
+                showError("Veuillez configurer votre Client ID dans le code source");
+                return;
+            }
+
+            showLoading(true);
+            hideMessages();
+            
+            try {
+                const loginResponse = await msalInstance.loginPopup(loginRequest);
+                accessToken = loginResponse.accessToken;
+                
+                // Récupérer les infos utilisateur
+                const userInfo = await getUserInfo(accessToken);
+                document.getElementById('userName').textContent = userInfo.displayName || "Utilisateur";
+                document.getElementById('userEmail').textContent = userInfo.userPrincipalName || "";
+                
+                // Afficher l'interface principale
+                document.getElementById('authSection').classList.add('hidden');
+                document.getElementById('mainSection').classList.remove('hidden');
+                
+                console.log("✅ Connexion réussie");
+                
+            } catch (error) {
+                console.error("❌ Erreur connexion:", error);
+                showError("Erreur de connexion: " + error.message);
+            } finally {
+                showLoading(false);
+            }
+        }
+
+        async function logout() {
+            await msalInstance.logoutPopup();
+            accessToken = null;
+            selectedPhoto = null;
+            document.getElementById('authSection').classList.remove('hidden');
+            document.getElementById('mainSection').classList.add('hidden');
+            document.getElementById('factureForm').reset();
+            console.log("✅ Déconnexion");
+        }
+
+        async function getUserInfo(token) {
+            const response = await fetch('https://graph.microsoft.com/v1.0/me', {
+                headers: { 'Authorization': `Bearer ${token}` }
+            });
+            
+            if (!response.ok) throw new Error('Erreur récupération infos utilisateur');
+            return await response.json();
+        }
+
+        // ==================== GESTION FORMULAIRE ====================
+        function handleCategorieChange() {
+            const categorie = document.getElementById('categorie').value;
+            
+            // Cacher tous les champs
+            document.getElementById('locataireField').style.display = 'none';
+            document.getElementById('assuranceField').style.display = 'none';
+            document.getElementById('enseigneField').style.display = 'none';
+            
+            // Retirer required
+            document.getElementById('locataire').removeAttribute('required');
+            document.getElementById('typeAssurance').removeAttribute('required');
+            document.getElementById('enseigne').removeAttribute('required');
+            
+            // Afficher le bon champ
+            if (categorie === 'Loyers brut') {
+                document.getElementById('locataireField').style.display = 'block';
+                document.getElementById('locataire').setAttribute('required', 'required');
+            } else if (categorie === 'Assurance') {
+                document.getElementById('assuranceField').style.display = 'block';
+                document.getElementById('typeAssurance').setAttribute('required', 'required');
+            } else if (categorie === 'Entretien réparation') {
+                document.getElementById('enseigneField').style.display = 'block';
+                document.getElementById('enseigne').setAttribute('required', 'required');
+            }
+        }
+
+        function handlePhotoSelect(event) {
+            const file = event.target.files[0];
+            if (file) {
+                selectedPhoto = file;
+                const reader = new FileReader();
+                reader.onload = function(e) {
+                    const preview = document.getElementById('photoPreview');
+                    preview.src = e.target.result;
+                    preview.classList.add('show');
+                };
+                reader.readAsDataURL(file);
+            }
+        }
+
+        // ==================== SOUMISSION ====================
+        document.getElementById('factureForm').addEventListener('submit', async function(e) {
+            e.preventDefault();
+            
+            if (!selectedPhoto) {
+                showError("Veuillez prendre une photo de la facture");
+                return;
+            }
+
+            showLoading(true);
+            hideMessages();
+
+            try {
+                // Collecter les données
+                const formData = {
+                    appartement: document.getElementById('appartement').value,
+                    date: document.getElementById('date').value,
+                    categorie: document.getElementById('categorie').value,
+                    montant: parseFloat(document.getElementById('montant').value)
+                };
+
+                // Commentaire selon catégorie
+                let commentaire = '';
+                if (formData.categorie === 'Loyers brut') {
+                    commentaire = document.getElementById('locataire').value;
+                } else if (formData.categorie === 'Assurance') {
+                    commentaire = document.getElementById('typeAssurance').value;
+                } else if (formData.categorie === 'Entretien réparation') {
+                    commentaire = document.getElementById('enseigne').value;
+                }
+
+                console.log("📤 Upload photo...");
+                const photoUrl = await uploadPhotoToOneDrive(formData.appartement, selectedPhoto);
+                
+                console.log("📝 Mise à jour Excel...");
+                await updateExcelFile(formData, commentaire, photoUrl);
+
+                // Succès
+                showSuccess("✅ Facture enregistrée avec succès !");
+                document.getElementById('factureForm').reset();
+                document.getElementById('photoPreview').classList.remove('show');
+                selectedPhoto = null;
+                document.getElementById('date').valueAsDate = new Date();
+                
+            } catch (error) {
+                console.error("❌ Erreur:", error);
+                showError("Erreur: " + error.message);
+            } finally {
+                showLoading(false);
+            }
+        });
+
+        // ==================== ONEDRIVE ====================
+        async function uploadPhotoToOneDrive(appartement, photoFile) {
+            const timestamp = new Date().getTime();
+            const fileName = `facture_${timestamp}.jpg`;
+            const folderPath = `Factures/${appartement}`;
+            
+            try {
+                // 1. Créer le dossier si nécessaire
+                await createFolderIfNotExists(folderPath);
+                
+                // 2. Upload du fichier
+                const uploadUrl = `https://graph.microsoft.com/v1.0/me/drive/root:/${folderPath}/${fileName}:/content`;
+                const uploadResponse = await fetch(uploadUrl, {
+                    method: 'PUT',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Content-Type': 'image/jpeg'
+                    },
+                    body: photoFile
+                });
+                
+                if (!uploadResponse.ok) {
+                    const error = await uploadResponse.text();
+                    throw new Error(`Upload échoué: ${error}`);
+                }
+                
+                const uploadData = await uploadResponse.json();
+                console.log("✅ Photo uploadée:", uploadData.name);
+                
+                // 3. Créer un lien de partage
+                const sharingUrl = `https://graph.microsoft.com/v1.0/me/drive/items/${uploadData.id}/createLink`;
+                const sharingResponse = await fetch(sharingUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        type: 'view',
+                        scope: 'anonymous'
+                    })
+                });
+                
+                if (!sharingResponse.ok) {
+                    // Si le partage échoue, retourner le webUrl direct
+                    return uploadData.webUrl;
+                }
+                
+                const sharingData = await sharingResponse.json();
+                return sharingData.link.webUrl;
+                
+            } catch (error) {
+                throw new Error('Erreur upload photo: ' + error.message);
+            }
+        }
+
+        async function createFolderIfNotExists(path) {
+            const pathParts = path.split('/');
+            let currentPath = '';
+            
+            for (const part of pathParts) {
+                currentPath = currentPath ? `${currentPath}/${part}` : part;
+                
+                try {
+                    // Vérifier si le dossier existe
+                    const checkUrl = `https://graph.microsoft.com/v1.0/me/drive/root:/${currentPath}`;
+                    const checkResponse = await fetch(checkUrl, {
+                        headers: { 'Authorization': `Bearer ${accessToken}` }
+                    });
+                    
+                    if (checkResponse.status === 404) {
+                        // Créer le dossier
+                        const parentPath = currentPath.substring(0, currentPath.lastIndexOf('/')) || 'root';
+                        const createUrl = `https://graph.microsoft.com/v1.0/me/drive/${parentPath === 'root' ? 'root' : `root:/${parentPath}:`}/children`;
+                        
+                        await fetch(createUrl, {
+                            method: 'POST',
+                            headers: {
+                                'Authorization': `Bearer ${accessToken}`,
+                                'Content-Type': 'application/json'
+                            },
+                            body: JSON.stringify({
+                                name: part,
+                                folder: {},
+                                '@microsoft.graph.conflictBehavior': 'rename'
+                            })
+                        });
+                        
+                        console.log(`📁 Dossier créé: ${currentPath}`);
+                    }
+                } catch (error) {
+                    console.warn(`Erreur création dossier ${currentPath}:`, error);
+                }
+            }
+        }
+
+        // ==================== EXCEL ====================
+        async function updateExcelFile(formData, commentaire, photoUrl) {
+            try {
+                // 1. Rechercher le fichier
+                const searchUrl = `https://graph.microsoft.com/v1.0/me/drive/root/search(q='Suivi compta.xlsx')`;
+                const searchResponse = await fetch(searchUrl, {
+                    headers: { 'Authorization': `Bearer ${accessToken}` }
+                });
+                
+                if (!searchResponse.ok) throw new Error('Erreur recherche fichier');
+                
+                const searchData = await searchResponse.json();
+                
+                if (!searchData.value || searchData.value.length === 0) {
+                    throw new Error('Fichier "Suivi compta.xlsx" introuvable dans OneDrive');
+                }
+                
+                const fileId = searchData.value[0].id;
+                console.log("📄 Fichier trouvé:", fileId);
+                
+                // 2. Créer une session workbook
+                const sessionUrl = `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}/workbook/createSession`;
+                const sessionResponse = await fetch(sessionUrl, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ persistChanges: true })
+                });
+                
+                if (!sessionResponse.ok) throw new Error('Erreur création session Excel');
+                
+                const sessionData = await sessionResponse.json();
+                const sessionId = sessionData.id;
+                console.log("📊 Session Excel créée");
+                
+                // 3. Trouver la prochaine ligne vide
+                const worksheetName = formData.appartement;
+                const usedRangeUrl = `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}/workbook/worksheets/${encodeURIComponent(worksheetName)}/usedRange`;
+                
+                const usedRangeResponse = await fetch(usedRangeUrl, {
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Workbook-Session-Id': sessionId
+                    }
+                });
+                
+                if (!usedRangeResponse.ok) {
+                    throw new Error(`Onglet "${worksheetName}" introuvable`);
+                }
+                
+                const usedRangeData = await usedRangeResponse.json();
+                const nextRow = usedRangeData.rowCount + 1;
+                
+                // 4. Préparer les données
+                const dateObj = new Date(formData.date);
+                const annee = dateObj.getFullYear();
+                const dateFormatted = formData.date.split('-').reverse().join('/');
+                
+                // Colonnes : Année | Date | Loyers brut | Assurance | Entretien | Taxe | Provisions | Intérêts | Frais | Commentaire | Lien
+                const rowData = [
+                    annee,
+                    dateFormatted,
+                    formData.categorie === 'Loyers brut' ? formData.montant : '',
+                    formData.categorie === 'Assurance' ? formData.montant : '',
+                    formData.categorie === 'Entretien réparation' ? formData.montant : '',
+                    formData.categorie === 'Taxe foncière' ? formData.montant : '',
+                    formData.categorie === 'Provisions pour charges' ? formData.montant : '',
+                    formData.categorie === "Intérêts d'emprunt" ? formData.montant : '',
+                    formData.categorie === 'Frais d\'administration et de gestion' ? formData.montant : '',
+                    commentaire,
+                    photoUrl
+                ];
+                
+                // 5. Écrire les données
+                const updateUrl = `https://graph.microsoft.com/v1.0/me/drive/items/${fileId}/workbook/worksheets/${encodeURIComponent(worksheetName)}/range(address='A${nextRow}:K${nextRow}')`;
+                const updateResponse = await fetch(updateUrl, {
+                    method: 'PATCH',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Workbook-Session-Id': sessionId,
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ values: [rowData] })
+                });
+                
+                if (!updateResponse.ok) {
+                    const error = await updateResponse.text();
+                    throw new Error(`Erreur mise à jour: ${error}`);
+                }
+                
+                console.log("✅ Excel mis à jour ligne", nextRow);
+                
+                // 6. Fermer la session
+                await fetch(`https://graph.microsoft.com/v1.0/me/drive/items/${fileId}/workbook/closeSession`, {
+                    method: 'POST',
+                    headers: {
+                        'Authorization': `Bearer ${accessToken}`,
+                        'Workbook-Session-Id': sessionId
+                    }
+                });
+                
+            } catch (error) {
+                throw new Error('Erreur Excel: ' + error.message);
+            }
+        }
+
+        // ==================== UI HELPERS ====================
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+            document.getElementById('submitBtn').disabled = show;
+            document.getElementById('loginBtn').disabled = show;
+        }
+
+        function showSuccess(message) {
+            const el = document.getElementById('successMessage');
+            el.textContent = message;
+            el.style.display = 'block';
+            setTimeout(() => el.style.display = 'none', 5000);
+        }
+
+        function showError(message) {
+            const el = document.getElementById('errorMessage');
+            el.textContent = message;
+            el.style.display = 'block';
+        }
+
+        function hideMessages() {
+            document.getElementById('successMessage').style.display = 'none';
+            document.getElementById('errorMessage').style.display = 'none';
+        }
+    </script>
+</body>
+</html>
